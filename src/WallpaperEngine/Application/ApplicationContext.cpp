@@ -508,6 +508,11 @@ void ApplicationContext::loadSettingsFromArgv () {
 	.flag ()
 	.action ([this] (const std::string& value) -> void { this->settings.render.pauseOnBattery = false; });
 
+    performanceGroup.add_argument ("--unload-on-fullscreen")
+	.help ("KDE Plasma only: while a window is fullscreen, unload the wallpaper to free video memory")
+	.flag ()
+	.action ([this] (const std::string& value) -> void { this->settings.render.unloadOnFullscreen = true; });
+
     performanceGroup.add_argument ("--maximized-pause")
 	.help ("Pauses the background when a window is maximized")
 	.flag ()

@@ -5,9 +5,9 @@
 
 #include <dbus/dbus.h>
 #include <string>
-#include <unordered_map>
 
 #include "FullScreenDetector.h"
+#include "WindowStates.h"
 
 namespace WallpaperEngine::Render::Drivers::Detectors {
 
@@ -56,6 +56,13 @@ public:
 
     [[nodiscard]] bool isInitialized () const;
 
+    [[nodiscard]] bool coveredByFullscreen () const override;
+    [[nodiscard]] std::string saveState () const override;
+    /** Restores saved windows, leaving out those whose process is gone. */
+    void restoreState (const std::string& state) override;
+    /** Forgets windows whose process exited without a report. */
+    void pruneDeadWindows ();
+
     /** @return @c true if the environment looks like a KDE Plasma session. */
     [[nodiscard]] static bool isRunningUnderKDE ();
 
@@ -68,16 +75,6 @@ public:
     void reset () override;
 
 private:
-    /**
-     * @brief Snapshot of the maximize/fullscreen state for a single window.
-     */
-    struct WindowState {
-	bool horizontal = false; ///< Window is maximized horizontally.
-	bool vertical = false; ///< Window is maximized vertically.
-	bool fully = false; ///< Window is in true fullscreen mode.
-	std::string appId {}; ///< Wayland app-id / desktop file name, used for ignore-list matching.
-    };
-
     /**
      * @brief Static C-linkage trampoline required by the libdbus object-path vtable.
      *
@@ -134,19 +131,11 @@ private:
      */
     bool handleMethodCall (DBusMessage* message);
 
-    /**
-     * @brief Inserts or replaces the @c WindowState entry for @p windowKey
-     *        and updates the active-window key.
-     *
-     * @param windowKey   Opaque string identifier for the window.
-     * @param appId       Wayland app-id used for ignore-list matching.
-     * @param horizontal  Whether the window occupies the full screen width.
-     * @param vertical    Whether the window occupies the full screen height.
-     * @param fully       Whether the window is fully maximized or fullscreen.
-     */
-    bool updateWindowState (
-	const std::string& windowKey, const std::string& appId, bool horizontal, bool vertical, bool fully
-    );
+    /** @brief Processes everything queued on the D-Bus connection. */
+    void dispatch () const;
+
+    /** @brief Whether any window covers the wallpaper, optionally counting maximized ones. */
+    [[nodiscard]] bool anyWindowCovers (bool countMaximized) const;
 
     /** @brief Tracks KWin's showingDesktopChanged signal. */
     static DBusHandlerResult handleSignal (DBusConnection* connection, DBusMessage* message, void* userData);
@@ -157,11 +146,8 @@ private:
     /** @brief Session D-Bus connection handle; @c nullptr if initialization failed. */
     mutable DBusConnection* m_connection = nullptr;
 
-    /** @brief Per-window maximize/fullscreen state, keyed by the window's opaque identifier. */
-    mutable std::unordered_map<std::string, WindowState> m_windowStates;
-
-    /** @brief Key of the most recently activated (focused) window. */
-    mutable std::string m_activeWindowKey;
+    /** @brief What the KWin script has reported. */
+    mutable WindowStates m_windows;
 
     static constexpr const char* kServiceName = "org.linuxwallpaperengine.WaylandDetector";
     static constexpr const char* kObjectPath = "/org/linuxwallpaperengine/WaylandDetector";

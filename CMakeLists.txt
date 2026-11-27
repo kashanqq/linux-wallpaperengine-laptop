@@ -397,6 +397,10 @@ set(COMMON_SOURCES
 
     src/WallpaperEngine/Render/Drivers/Detectors/FullScreenDetector.cpp
     src/WallpaperEngine/Render/Drivers/Detectors/FullScreenDetector.h
+    src/WallpaperEngine/Application/Unload.cpp
+    src/WallpaperEngine/Application/Unload.h
+    src/WallpaperEngine/Render/Drivers/Detectors/WindowStates.cpp
+    src/WallpaperEngine/Render/Drivers/Detectors/WindowStates.h
     src/WallpaperEngine/Render/Drivers/Detectors/BatteryDetector.cpp
     src/WallpaperEngine/Render/Drivers/Detectors/BatteryDetector.h
 
@@ -577,6 +581,7 @@ if(BUILD_TESTING)
         src/WallpaperEngine/Testing/Harnesses/RenderHarness.h
         src/WallpaperEngine/Testing/Cases/MouseCoordinates.cpp
         src/WallpaperEngine/Testing/Cases/PropertyParser.cpp
+        src/WallpaperEngine/Testing/Cases/WindowStates.cpp
         src/WallpaperEngine/Testing/Cases/PulseAudioPlayingDetector.cpp)
 endif()
 

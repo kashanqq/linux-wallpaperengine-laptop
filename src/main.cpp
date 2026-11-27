@@ -2,6 +2,7 @@
 #include <iostream>
 
 #include "WallpaperEngine/Application/ApplicationContext.h"
+#include "WallpaperEngine/Application/Unload.h"
 #include "WallpaperEngine/Application/WallpaperApplication.h"
 #include "WallpaperEngine/Logging/Log.h"
 
@@ -46,6 +47,9 @@ int main (int argc, char* argv[]) {
 	WallpaperEngine::Application::ApplicationContext appContext (argc, argv);
 
 	appContext.loadSettingsFromArgv ();
+
+	// set after --unload-on-fullscreen restarted the process: stay empty while a window is fullscreen
+	WallpaperEngine::Application::Unload::waitWhileCovered (appContext);
 
 	app = new WallpaperEngine::Application::WallpaperApplication (appContext);
 

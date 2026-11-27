@@ -1,4 +1,5 @@
 #include "WallpaperApplication.h"
+#include "Unload.h"
 
 #include "Steam/FileSystem/FileSystem.h"
 #include "WallpaperEngine/Application/ApplicationState.h"
@@ -702,6 +703,7 @@ void WallpaperApplication::setupOutput () {
     this->m_fullScreenDetector
 	= sVideoFactories.createFullscreenDetector (detectorSessionType, this->m_context, *this->m_videoDriver);
     this->m_batteryDetector = std::make_unique<Render::Drivers::Detectors::BatteryDetector> (this->m_context);
+    Unload::restoreDetectorState (*this->m_fullScreenDetector);
 }
 
 void WallpaperApplication::setupAudio () {
@@ -873,6 +875,20 @@ void WallpaperApplication::setup () {
 void WallpaperApplication::render () {
     static time_t seconds;
     static struct tm* timeinfo;
+
+    if (this->m_context.settings.render.unloadOnFullscreen) {
+	const auto now = std::chrono::steady_clock::now ();
+
+	if (!this->m_fullScreenDetector->coveredByFullscreen ()) {
+	    this->m_coveredSince.reset ();
+	} else if (!this->m_coveredSince.has_value ()) {
+	    this->m_coveredSince = now;
+	} else if (now - *this->m_coveredSince > std::chrono::seconds (3)) {
+	    Unload::reexecUnloaded (*this->m_fullScreenDetector);
+	    // only reached if it failed, don't try again right away
+	    this->m_coveredSince = now;
+	}
+    }
 
     if (this->m_isPaused) {
 	usleep (FULLSCREEN_CHECK_WAIT_TIME);

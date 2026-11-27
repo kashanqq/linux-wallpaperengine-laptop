@@ -119,6 +119,8 @@ public:
 	    bool pauseOnFullscreen;
 	    /** Indicates if pausing should happen while the system is running on battery power */
 	    bool pauseOnBattery;
+	    /** Frees all graphics resources while a window is fullscreen, instead of only pausing */
+	    bool unloadOnFullscreen;
 	    /** Indicates if pausing should happen when a window is maximized */
 	    bool pauseOnMaximized;
 	    /** Indicates if pausing should happen when another window is focused */
@@ -213,6 +215,7 @@ public:
             .hwdec = "auto",
             .pauseOnFullscreen = true,
             .pauseOnBattery = true,
+            .unloadOnFullscreen = false,
             .pauseOnMaximized = false,
             .pauseOnUnfocused = false,
             .forceX11Detector = false,

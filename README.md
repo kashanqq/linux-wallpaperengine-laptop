@@ -149,6 +149,10 @@ kwriteconfig6 --file kwinrc --group Plugins --key maximize_detectorEnabled true
 qdbus6 org.kde.KWin /KWin reconfigure
 ```
 
+With the script in place, `--unload-on-fullscreen` frees the video memory while a window is fullscreen (after 3
+seconds; maximized windows only pause). The process keeps its pid and command line, and loads the wallpaper again once
+the window is gone, so playlists start over. Web wallpapers never unload, as their render loop doesn't return.
+
 They must also replace:
 
 ```bash

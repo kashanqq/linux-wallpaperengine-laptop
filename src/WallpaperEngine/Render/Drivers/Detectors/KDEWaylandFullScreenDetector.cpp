@@ -2,8 +2,8 @@
 
 #include "WallpaperEngine/Logging/Log.h"
 
-#include <algorithm>
-#include <cctype>
+#include <cerrno>
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -175,7 +175,14 @@ bool KDEWaylandFullScreenDetector::handleMethodCall (DBusMessage* message) {
 	return false;
     }
 
-    updateWindowState (windowKey, appId, horizontal != false, vertical != false, fully != false);
+    m_windows.update (
+	windowKey,
+	{ .horizontal = horizontal != false,
+	  .vertical = vertical != false,
+	  .fullscreen = fully != false,
+	  .appId = appId,
+	  .pid = pid }
+    );
 
     if (m_connection != nullptr) {
 	DBusMessage* reply = dbus_message_new_method_return (message);
@@ -188,31 +195,7 @@ bool KDEWaylandFullScreenDetector::handleMethodCall (DBusMessage* message) {
     return true;
 }
 
-bool KDEWaylandFullScreenDetector::updateWindowState (
-    const std::string& windowKey, const std::string& appId, bool horizontal, bool vertical, bool fully
-) {
-    // forget windows that have nothing to report (restored, minimized or closed)
-    if (!horizontal && !vertical && !fully) {
-	m_windowStates.erase (windowKey);
-    } else {
-	m_windowStates.insert_or_assign (
-	    windowKey,
-	    WindowState {
-		.horizontal = horizontal,
-		.vertical = vertical,
-		.fully = fully,
-		.appId = appId,
-	    }
-	);
-    }
-
-    if (!windowKey.empty ()) {
-	m_activeWindowKey = windowKey;
-    }
-    return true;
-}
-
-bool KDEWaylandFullScreenDetector::anythingFullscreen () const {
+void KDEWaylandFullScreenDetector::dispatch () const {
     if (m_connection != nullptr) {
 	const bool connected = dbus_connection_read_write (m_connection, 0);
 
@@ -220,70 +203,56 @@ bool KDEWaylandFullScreenDetector::anythingFullscreen () const {
 
 	if (!connected) {
 	    sLog.error ("DBus connection dropped unexpectedly");
-	    m_windowStates.clear ();
-	    m_activeWindowKey.clear ();
+	    m_windows.clear ();
 	    dbus_connection_remove_filter (
-		m_connection, &KDEWaylandFullScreenDetector::handleSignal, const_cast<KDEWaylandFullScreenDetector*> (this)
+		m_connection, &KDEWaylandFullScreenDetector::handleSignal,
+		const_cast<KDEWaylandFullScreenDetector*> (this)
 	    );
 	    dbus_connection_unregister_object_path (m_connection, kObjectPath);
 	    dbus_connection_unref (m_connection);
 	    m_connection = nullptr;
 	}
     }
+}
 
-    const auto& ctx = getApplicationContext ();
+bool KDEWaylandFullScreenDetector::anythingFullscreen () const {
+    this->dispatch ();
+    return this->anyWindowCovers (true);
+}
 
-    auto isRelevant = [&ctx] (const WindowState& state) {
-	const bool fullscreen = ctx.settings.render.pauseOnFullscreen && state.fully;
-	const bool maximized = ctx.settings.render.pauseOnMaximized && state.horizontal && state.vertical;
+bool KDEWaylandFullScreenDetector::coveredByFullscreen () const {
+    this->dispatch ();
+    return this->anyWindowCovers (false);
+}
 
-	if (!fullscreen && !maximized) {
-	    return false;
-	}
+std::string KDEWaylandFullScreenDetector::saveState () const { return m_windows.serialize (); }
 
-	if (!state.appId.empty ()) {
-	    std::string appIdLower = state.appId;
-	    std::transform (appIdLower.begin (), appIdLower.end (), appIdLower.begin (), [] (unsigned char c) {
-		return std::tolower (c);
-	    });
+void KDEWaylandFullScreenDetector::restoreState (const std::string& saved) {
+    m_windows.restore (saved);
+    this->pruneDeadWindows ();
+}
 
-	    for (const auto& ignore : ctx.settings.render.fullscreenPauseIgnoreAppIds) {
-		if (ignore.empty ()) {
-		    continue;
-		}
+void KDEWaylandFullScreenDetector::pruneDeadWindows () {
+    m_windows.prune ([] (int pid) { return kill (pid, 0) == 0 || errno != ESRCH; });
+}
 
-		std::string ignoreLower = ignore;
-		std::transform (ignoreLower.begin (), ignoreLower.end (), ignoreLower.begin (), [] (unsigned char c) {
-		    return std::tolower (c);
-		});
-
-		if (appIdLower.find (ignoreLower) != std::string::npos) {
-		    return false;
-		}
-	    }
-	}
-	return true;
-    };
+bool KDEWaylandFullScreenDetector::anyWindowCovers (const bool countMaximized) const {
+    const auto& settings = getApplicationContext ().settings.render;
 
     if (m_showingDesktop) {
 	return false;
     }
 
-    if (ctx.settings.render.pauseOnFullscreenOnlyWhenActive) {
-	const auto activeIt = m_windowStates.find (m_activeWindowKey);
-	return activeIt != m_windowStates.end () && isRelevant (activeIt->second);
-    }
-
-    return std::any_of (m_windowStates.begin (), m_windowStates.end (), [&] (const auto& e) {
-	return isRelevant (e.second);
-    });
+    return m_windows.covers (
+	{ .fullscreen = settings.pauseOnFullscreen,
+	  .maximized = countMaximized && settings.pauseOnMaximized,
+	  .onlyActive = settings.pauseOnFullscreenOnlyWhenActive,
+	  .ignoredAppIds = settings.fullscreenPauseIgnoreAppIds }
+    );
 }
 
 bool KDEWaylandFullScreenDetector::isInitialized () const { return m_connection != nullptr; }
 
-void KDEWaylandFullScreenDetector::reset () {
-    m_windowStates.clear ();
-    m_activeWindowKey.clear ();
-}
+void KDEWaylandFullScreenDetector::reset () { m_windows.clear (); }
 
 } // namespace WallpaperEngine::Render::Drivers::Detectors
