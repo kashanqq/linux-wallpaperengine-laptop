@@ -1,6 +1,10 @@
 #include "WaylandOutputViewport.h"
 #include "WallpaperEngine/Logging/Log.h"
 
+#ifdef ENABLE_KDE_EXPERIMENTAL_FEATURES
+#include "WallpaperEngine/Render/Drivers/Detectors/KDEWaylandFullScreenDetector.h"
+#endif
+
 #define class _class
 #define namespace _namespace
 #define static
@@ -180,8 +184,18 @@ void WaylandOutputViewport::setupLS () {
 	    break;
     }
 
+    const char* layerNamespace = "linux-wallpaperengine";
+
+#ifdef ENABLE_KDE_EXPERIMENTAL_FEATURES
+    // KWin picks the window type from the namespace, and only "desktop" windows stay put on "Show Desktop"
+    if ((wlrLayer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND || wlrLayer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)
+	&& WallpaperEngine::Render::Drivers::Detectors::KDEWaylandFullScreenDetector::isRunningUnderKDE ()) {
+	layerNamespace = "desktop";
+    }
+#endif
+
     layerSurface = zwlr_layer_shell_v1_get_layer_surface (
-	m_driver->getWaylandContext ()->layerShell, surface, output, wlrLayer, "linux-wallpaperengine"
+	m_driver->getWaylandContext ()->layerShell, surface, output, wlrLayer, layerNamespace
     );
 
     if (!layerSurface) {

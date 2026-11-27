@@ -92,11 +92,29 @@ bool KDEWaylandFullScreenDetector::initializeDBus () {
 	return false;
     }
 
+    // not fatal if these fail: the wallpaper then just stays paused while the desktop is shown
+    dbus_bus_add_match (m_connection, "type='signal',interface='org.kde.KWin',member='showingDesktopChanged'", nullptr);
+    dbus_connection_add_filter (m_connection, &KDEWaylandFullScreenDetector::handleSignal, this, nullptr);
+
     return true;
+}
+
+DBusHandlerResult
+KDEWaylandFullScreenDetector::handleSignal (DBusConnection* connection, DBusMessage* message, void* userData) {
+    dbus_bool_t showing = false;
+
+    if (dbus_message_is_signal (message, "org.kde.KWin", "showingDesktopChanged")
+	&& dbus_message_get_args (message, nullptr, DBUS_TYPE_BOOLEAN, &showing, DBUS_TYPE_INVALID)) {
+	static_cast<KDEWaylandFullScreenDetector*> (userData)->m_showingDesktop = showing != false;
+    }
+
+    // other users of the shared connection may want it too
+    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 }
 
 void KDEWaylandFullScreenDetector::stopDBus () {
     if (m_connection != nullptr) {
+	dbus_connection_remove_filter (m_connection, &KDEWaylandFullScreenDetector::handleSignal, this);
 	dbus_connection_unregister_object_path (m_connection, kObjectPath);
 	dbus_connection_unref (m_connection);
 	m_connection = nullptr;
@@ -204,6 +222,9 @@ bool KDEWaylandFullScreenDetector::anythingFullscreen () const {
 	    sLog.error ("DBus connection dropped unexpectedly");
 	    m_windowStates.clear ();
 	    m_activeWindowKey.clear ();
+	    dbus_connection_remove_filter (
+		m_connection, &KDEWaylandFullScreenDetector::handleSignal, const_cast<KDEWaylandFullScreenDetector*> (this)
+	    );
 	    dbus_connection_unregister_object_path (m_connection, kObjectPath);
 	    dbus_connection_unref (m_connection);
 	    m_connection = nullptr;
@@ -243,6 +264,10 @@ bool KDEWaylandFullScreenDetector::anythingFullscreen () const {
 	}
 	return true;
     };
+
+    if (m_showingDesktop) {
+	return false;
+    }
 
     if (ctx.settings.render.pauseOnFullscreenOnlyWhenActive) {
 	const auto activeIt = m_windowStates.find (m_activeWindowKey);

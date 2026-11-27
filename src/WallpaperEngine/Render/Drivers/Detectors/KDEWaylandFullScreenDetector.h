@@ -148,6 +148,12 @@ private:
 	const std::string& windowKey, const std::string& appId, bool horizontal, bool vertical, bool fully
     );
 
+    /** @brief Tracks KWin's showingDesktopChanged signal. */
+    static DBusHandlerResult handleSignal (DBusConnection* connection, DBusMessage* message, void* userData);
+
+    /** @brief While KWin shows the desktop no window covers the wallpaper, whatever its state. */
+    mutable bool m_showingDesktop = false;
+
     /** @brief Session D-Bus connection handle; @c nullptr if initialization failed. */
     mutable DBusConnection* m_connection = nullptr;
 
