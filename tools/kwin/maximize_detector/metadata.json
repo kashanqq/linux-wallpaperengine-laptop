@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Name": "Maximize Detector",
+        "Description": "Reports fullscreen and maximized windows to Linux Wallpaper Engine over D-Bus.",
+        "Icon": "preferences-system-windows",
+        "Authors": [{ "Name": "Loretta Sirerol" }],
+        "Id": "maximize_detector",
+        "Version": "0.6.1",
+        "License": "GPLv2",
+        "Website": "https://github.com/LS-FCEFyN/Maximize-Detector"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js",
+    "KPackageStructure": "KWin/Script"
+}

@@ -138,6 +138,31 @@ cmake -DCMAKE_BUILD_TYPE='Release' ..
 make
 ```
 
+> ⚠️ Note for KDE Plasma users:
+
+KDE Plasma (Wayland) users who intend to use the “pause on fullscreen” (or `--maximized-pause`) feature need the
+bundled KWin script, and have to build with the KDE detector enabled. Install the script with:
+
+```bash
+kpackagetool6 --type=KWin/Script --install tools/kwin/maximize_detector
+kwriteconfig6 --file kwinrc --group Plugins --key maximize_detectorEnabled true
+qdbus6 org.kde.KWin /KWin reconfigure
+```
+
+They must also replace:
+
+```bash
+cmake -DCMAKE_BUILD_TYPE='Release' ..
+```
+
+With:
+
+```bash
+cmake -DCMAKE_BUILD_TYPE='Release' -DENABLE_KDE_EXPERIMENTAL_FEATURES=ON ..
+```
+
+
+
 Once the build process is finished, this should create a new `output` folder containing the app and all the required
 support files to run.
 
