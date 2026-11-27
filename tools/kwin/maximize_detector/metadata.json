@@ -5,7 +5,7 @@
         "Icon": "preferences-system-windows",
         "Authors": [{ "Name": "Loretta Sirerol" }],
         "Id": "maximize_detector",
-        "Version": "0.6.1",
+        "Version": "0.6.2",
         "License": "GPLv2",
         "Website": "https://github.com/LS-FCEFyN/Maximize-Detector"
     },

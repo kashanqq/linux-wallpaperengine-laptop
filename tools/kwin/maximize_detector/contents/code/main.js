@@ -13,6 +13,11 @@ const MODE_HORIZONTAL = 2;
 // one sender per tracked window
 const senders = new Map();
 
+// a window on another virtual desktop or activity does not cover the wallpaper
+const isElsewhere = (window) =>
+    (window.desktops.length > 0 && !window.desktops.includes(workspace.currentDesktop))
+    || (window.activities.length > 0 && !window.activities.includes(workspace.currentActivity));
+
 const connectWindow = (window) => {
     if (window.specialWindow) return;
 
@@ -22,7 +27,7 @@ const connectWindow = (window) => {
 
     const send = (gone = false) => {
         // KWin keeps maximizeMode and fullScreen while a window is minimized
-        const hidden = gone || window.minimized;
+        const hidden = gone || window.minimized || isElsewhere(window);
         const mode = hidden ? 0 : (pendingMode ?? window.maximizeMode);
 
         callDBus(
@@ -46,6 +51,8 @@ const connectWindow = (window) => {
     });
     window.fullScreenChanged.connect(() => send());
     window.minimizedChanged.connect(() => send());
+    window.desktopsChanged.connect(() => send());
+    window.activitiesChanged.connect(() => send());
     window.closed.connect(() => {
         send(true);
         senders.delete(key);
@@ -60,3 +67,12 @@ workspace.windowAdded.connect(connectWindow);
 workspace.windowActivated.connect((window) => {
     if (window) senders.get(String(window.internalId))?.();
 });
+
+// switching desktops or activities changes which windows are in front of the wallpaper
+const sendAll = () => {
+    senders.forEach((send) => send());
+    // the engine treats the last report as the active window (--fullscreen-pause-only-active)
+    if (workspace.activeWindow) senders.get(String(workspace.activeWindow.internalId))?.();
+};
+workspace.currentDesktopChanged.connect(sendAll);
+workspace.currentActivityChanged.connect(sendAll);
