@@ -519,7 +519,7 @@ void ApplicationContext::loadSettingsFromArgv () {
 	.action ([this] (const std::string& value) -> void { this->settings.render.pauseOnUnfocused = true; });
 
     performanceGroup.add_argument ("--force-x11-detector")
-	.help ("Forces the use of the X11 fullscreen detector even on Wayland (useful for KDE Plasma)")
+	.help ("Forces the use of the X11 fullscreen detector even on Wayland (only sees XWayland windows; ignored on KDE Plasma when the KDE detector is built in)")
 	.flag ()
 	.action ([this] (const std::string& value) -> void { this->settings.render.forceX11Detector = true; });
 

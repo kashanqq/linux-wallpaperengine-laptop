@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -19,6 +20,28 @@ KDEWaylandFullScreenDetector::KDEWaylandFullScreenDetector (Application::Applica
 }
 
 KDEWaylandFullScreenDetector::~KDEWaylandFullScreenDetector () { stopDBus (); }
+
+bool KDEWaylandFullScreenDetector::isRunningUnderKDE () {
+    const char* desktopSession = std::getenv ("DESKTOP_SESSION");
+    if (desktopSession != nullptr) {
+	std::string_view session (desktopSession);
+	if (session.find ("kde") != std::string_view::npos || session.find ("plasma") != std::string_view::npos) {
+	    return true;
+	}
+    }
+
+    const char* xdgDesktop = std::getenv ("XDG_SESSION_DESKTOP");
+    if (xdgDesktop != nullptr && std::string_view (xdgDesktop) == "KDE") {
+	return true;
+    }
+
+    const char* kdeSession = std::getenv ("KDE_FULL_SESSION");
+    if (kdeSession != nullptr && std::string (kdeSession) == "true") {
+	return true;
+    }
+
+    return false;
+}
 
 bool KDEWaylandFullScreenDetector::initializeDBus () {
     DBusError error;

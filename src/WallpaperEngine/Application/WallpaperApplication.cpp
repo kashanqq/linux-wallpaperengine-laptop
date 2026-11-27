@@ -18,6 +18,10 @@
 #include "WallpaperEngine/FileSystem/Adapters/MediaCover.h"
 #include "WallpaperEngine/Media/DBusMediaSource.h"
 
+#if defined(ENABLE_WAYLAND) && defined(ENABLE_KDE_EXPERIMENTAL_FEATURES)
+#include "WallpaperEngine/Render/Drivers/Detectors/KDEWaylandFullScreenDetector.h"
+#endif
+
 #if DEMOMODE
 #include "recording.h"
 #endif /* DEMOMODE */
@@ -683,7 +687,18 @@ void WallpaperApplication::setupOutput () {
 	this->m_context.settings.render.mode, XDG_SESSION_TYPE, this->m_context, *this
     );
 
-    const char* detectorSessionType = this->m_context.settings.render.forceX11Detector ? "x11" : XDG_SESSION_TYPE;
+    bool useX11Detector = this->m_context.settings.render.forceX11Detector;
+
+#if defined(ENABLE_WAYLAND) && defined(ENABLE_KDE_EXPERIMENTAL_FEATURES)
+    // the X11 detector only sees XWayland windows, the KDE one sees all of them
+    if (useX11Detector && std::string_view (XDG_SESSION_TYPE) == "wayland"
+	&& Render::Drivers::Detectors::KDEWaylandFullScreenDetector::isRunningUnderKDE ()) {
+	sLog.out ("Ignoring --force-x11-detector: using the KDE Wayland detector instead");
+	useX11Detector = false;
+    }
+#endif
+
+    const char* detectorSessionType = useX11Detector ? "x11" : XDG_SESSION_TYPE;
     this->m_fullScreenDetector
 	= sVideoFactories.createFullscreenDetector (detectorSessionType, this->m_context, *this->m_videoDriver);
     this->m_batteryDetector = std::make_unique<Render::Drivers::Detectors::BatteryDetector> (this->m_context);

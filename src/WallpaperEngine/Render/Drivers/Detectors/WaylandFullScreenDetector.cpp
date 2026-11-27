@@ -97,30 +97,6 @@ namespace {
 	sLog.out ("[WAYLAND] HandleState: Fullscreen=", toplevel->pending, " Maximized=", toplevel->pendingMaximized, " Activated=", toplevel->pendingActivated, " AppId=", toplevel->appId);
     }
 
-#ifdef ENABLE_KDE_EXPERIMENTAL_FEATURES
-    bool isRunningUnderKDE () {
-	const char* desktopSession = std::getenv ("DESKTOP_SESSION");
-	if (desktopSession != nullptr) {
-	    std::string_view session (desktopSession);
-	    if (session.find ("kde") != std::string_view::npos || session.find ("plasma") != std::string_view::npos) {
-		return true;
-	    }
-	}
-
-	const char* xdgDesktop = std::getenv ("XDG_SESSION_DESKTOP");
-	if (xdgDesktop != nullptr && std::string_view (xdgDesktop) == "KDE") {
-	    return true;
-	}
-
-	const char* kdeSession = std::getenv ("KDE_FULL_SESSION");
-	if (kdeSession != nullptr && std::string (kdeSession) == "true") {
-	    return true;
-	}
-
-	return false;
-    }
-#endif
-
     bool isRelevant (
 	const WallpaperEngine::Application::ApplicationContext& ctx, const bool fullscreen, const bool maximized, const bool activated,
 	const std::string& appId
@@ -311,7 +287,7 @@ __attribute__ ((constructor)) void registerWaylandFullscreenDetector () {
     sVideoFactories.registerFullscreenDetector (
 	"wayland", [] (ApplicationContext& context, VideoDriver& driver) -> std::unique_ptr<FullScreenDetector> {
 #ifdef ENABLE_KDE_EXPERIMENTAL_FEATURES
-	    if (isRunningUnderKDE ()) {
+	    if (KDEWaylandFullScreenDetector::isRunningUnderKDE ()) {
 		auto detector = std::make_unique<KDEWaylandFullScreenDetector> (context);
 		if (!detector->isInitialized ()) {
 		    return std::make_unique<WaylandFullScreenDetector> (context);

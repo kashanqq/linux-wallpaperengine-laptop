@@ -56,6 +56,9 @@ public:
 
     [[nodiscard]] bool isInitialized () const;
 
+    /** @return @c true if the environment looks like a KDE Plasma session. */
+    [[nodiscard]] static bool isRunningUnderKDE ();
+
     /**
      * @brief Clears all cached window states.
      *

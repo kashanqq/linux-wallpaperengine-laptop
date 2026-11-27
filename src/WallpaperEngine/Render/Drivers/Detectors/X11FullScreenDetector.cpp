@@ -5,6 +5,13 @@
 #include <X11/Xatom.h>
 #include <X11/extensions/Xrandr.h>
 
+#include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
+
+#include <cstdlib>
+#include <string_view>
+
 #include "WallpaperEngine/Render/Drivers/GLFWOpenGLDriver.h"
 #include "WallpaperEngine/Render/Drivers/VideoFactories.h"
 
@@ -55,22 +62,29 @@ bool X11FullScreenDetector::anythingFullscreen () const {
     Window parentWindow = None;
 
     if (auto* glfwDriver = dynamic_cast<GLFWOpenGLDriver*> (&this->m_driver)) {
-	ourWindow = reinterpret_cast<Window> (glfwDriver->getWindow ());
+	// our window only has an X id if GLFW itself is running on X11
+#if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
+	if (glfwGetPlatform () == GLFW_PLATFORM_X11)
+#endif
+	{
+	    ourWindow = glfwGetX11Window (glfwDriver->getWindow ());
+	}
+    }
 
+    if (ourWindow != None) {
 	Window root, *schildren = nullptr;
 	unsigned int num_children;
 
-	if (!XQueryTree (this->m_display, ourWindow, &root, &parentWindow, &schildren, &num_children)) {
-	    return false;
-	}
-
-	// Free ourWindow's child list — we only queried it to learn parentWindow.
-	if (schildren) {
+	if (XQueryTree (this->m_display, ourWindow, &root, &parentWindow, &schildren, &num_children) && schildren) {
 	    XFree (schildren);
 	}
     }
 
-    if (ctx.settings.render.pauseOnUnfocused && !ctx.settings.render.forceX11Detector) {
+    // under XWayland the X input focus says nothing about native Wayland windows
+    const char* sessionType = std::getenv ("XDG_SESSION_TYPE");
+    const bool waylandSession = sessionType != nullptr && std::string_view (sessionType) == "wayland";
+
+    if (ctx.settings.render.pauseOnUnfocused && !waylandSession) {
 	Window focusWindow;
 	int revertTo;
 	XGetInputFocus (this->m_display, &focusWindow, &revertTo);
@@ -81,12 +95,15 @@ bool X11FullScreenDetector::anythingFullscreen () const {
 	}
     }
 
-    if (!ctx.settings.render.pauseOnFullscreen) {
-        return false;
+    if (!ctx.settings.render.pauseOnFullscreen && !ctx.settings.render.pauseOnMaximized) {
+	return false;
     }
 
     Atom netWmState = XInternAtom(this->m_display, "_NET_WM_STATE", False);
     Atom netWmStateFullscreen = XInternAtom(this->m_display, "_NET_WM_STATE_FULLSCREEN", False);
+    Atom netWmStateMaximizedVert = XInternAtom (this->m_display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
+    Atom netWmStateMaximizedHorz = XInternAtom (this->m_display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
+    Atom netWmStateHidden = XInternAtom (this->m_display, "_NET_WM_STATE_HIDDEN", False);
 
     bool isFullscreen = false;
     Window root, parent, *children;
@@ -98,6 +115,10 @@ bool X11FullScreenDetector::anythingFullscreen () const {
 
     for (unsigned int i = 0; i < nchildren; i++) {
 	Window window = children[i];
+
+	if (ourWindow != None && (window == ourWindow || window == parentWindow)) {
+	    continue;
+	}
 
 	XWindowAttributes attr;
 	if (XGetWindowAttributes (this->m_display, window, &attr) && attr.map_state == IsViewable) {
@@ -113,12 +134,20 @@ bool X11FullScreenDetector::anythingFullscreen () const {
 		== Success) {
 		if (data) {
 		    Atom* atoms = reinterpret_cast<Atom*> (data);
+		    bool fullscreen = false, vertical = false, horizontal = false, hidden = false;
+
 		    for (unsigned long j = 0; j < nItems; j++) {
-			if (atoms[j] == netWmStateFullscreen) {
-			    isFullscreen = true;
-			    sLog.debug ("X11 Detector: Found fullscreen window: ", window);
-			    break;
-			}
+			fullscreen |= atoms[j] == netWmStateFullscreen;
+			vertical |= atoms[j] == netWmStateMaximizedVert;
+			horizontal |= atoms[j] == netWmStateMaximizedHorz;
+			hidden |= atoms[j] == netWmStateHidden;
+		    }
+
+		    if (!hidden
+			&& ((ctx.settings.render.pauseOnFullscreen && fullscreen)
+			    || (ctx.settings.render.pauseOnMaximized && vertical && horizontal))) {
+			isFullscreen = true;
+			sLog.debug ("X11 Detector: Found fullscreen or maximized window: ", window);
 		    }
 		    XFree (data);
 		}
