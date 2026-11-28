@@ -191,6 +191,9 @@ void WaylandOutputViewport::setupLS () {
     if ((wlrLayer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND || wlrLayer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)
 	&& WallpaperEngine::Render::Drivers::Detectors::KDEWaylandFullScreenDetector::isRunningUnderKDE ()) {
 	layerNamespace = "desktop";
+	// KWin puts the bottom layer next to windows kept below (tiling scripts do that to every tiled
+	// window), so a wallpaper started after them would cover them
+	wlrLayer = ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND;
     }
 #endif
 
